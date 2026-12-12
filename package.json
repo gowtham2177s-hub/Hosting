@@ -1,0 +1,13 @@
+{
+  "name": "localbridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "relay": "node relay/server.js",
+    "agent": "node agent/agent.js",
+    "test": "node --test tests/e2e.test.js"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "engines": { "node": ">=18" }
+}

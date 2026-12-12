@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: localbridge-relay
+    runtime: node
+    buildCommand: npm install
+    startCommand: node relay/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: HOST_TOKEN
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
