@@ -61,7 +61,9 @@ function page(res, code, title, msg) {
 <body style="font:16px system-ui;max-width:34rem;margin:15vh auto;padding:0 1rem"><h1>${title}</h1><p>${msg}</p></body>`);
 }
 
+function landing(res) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(LANDING); }
 const server = http.createServer((req, res) => {
+  if (LANDING && (req.url === '/home' || req.url === '/home/')) return landing(res);   // always reachable, even with a session cookie
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, sessions: sessions.size })); }
   if (limited(req)) return page(res, 429, 'Too many requests', 'Slow down and try again in a minute.');
   const r = resolve(req);
@@ -71,7 +73,9 @@ const server = http.createServer((req, res) => {
     return page(res, 404, 'Session not found', 'This share link is invalid or has expired.');
   }
   const { s, path, setCookie } = r;
-  if (!s.agent || s.agent.readyState !== WebSocket.OPEN) return page(res, 502, 'Host is offline', 'The person sharing this app is not connected right now. Try again later.');
+  const offline = !s.agent || s.agent.readyState !== WebSocket.OPEN;
+  if (offline && LANDING && req.url === '/' && !setCookie) return landing(res);   // stale session cookie: show the website instead of an error
+  if (offline) return page(res, 502, 'Host is offline', 'The person sharing this app is not connected right now. Try again later.');
   if (s.pending.size >= MAX_INFLIGHT) return page(res, 503, 'Busy', 'Too many requests in flight for this session.');
 
   const chunks = []; let size = 0, dead = false;

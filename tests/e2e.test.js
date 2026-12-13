@@ -152,3 +152,13 @@ test('agent control API: only the relay website origin may call it cross-site', 
   assert.equal((await call('https://evil.example')).s, 403);
   srv.close();
 });
+
+test('website stays reachable: /home always, and / when the cookie session is offline', async () => {
+  const base = `http://127.0.0.1:${relayPort}`;
+  const home = await fetch(base + '/home', { headers: { cookie: 'lb_session=' + base1.split('/s/')[1].replace('/', '') } });
+  assert.match(await home.text(), /Your localhost, one link away/);
+  const dead = new Sharer({ target: `http://127.0.0.1:${appPort2}`, relay: base }); const u = await dead.start();
+  const id = u.split('/s/')[1].replace('/', ''); dead.stop(); await new Promise((r) => setTimeout(r, 200));
+  const r = await fetch(base + '/', { headers: { cookie: 'lb_session=' + id } });
+  assert.equal(r.status, 200); assert.match(await r.text(), /Your localhost, one link away/);
+});
