@@ -153,8 +153,13 @@ function startUi({ relay, token, port = 4040, allowRemote = false }) {
   const srv = http.createServer((req, res) => {
     const host = (req.headers.host || '').split(':')[0];
     const origin = req.headers.origin;
-    if (!['127.0.0.1', 'localhost'].includes(host) || (origin && new URL(origin).host !== req.headers.host)) { res.writeHead(403); return res.end('forbidden'); }   // blocks DNS rebinding / cross-site calls
-    const json = (c, o) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    let siteOrigin = ''; try { siteOrigin = new URL(relay).origin; } catch {}
+    const sameOrigin = origin && new URL(origin).host === req.headers.host;
+    const fromSite = origin && origin === siteOrigin;           // the LocalBridge website served by your own relay
+    if (!['127.0.0.1', 'localhost'].includes(host) || (origin && !sameOrigin && !fromSite)) { res.writeHead(403); return res.end('forbidden'); }   // blocks DNS rebinding / other websites
+    if (fromSite) { res.setHeader('access-control-allow-origin', origin); res.setHeader('access-control-allow-private-network', 'true'); res.setHeader('access-control-allow-headers', 'content-type'); res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS'); res.setHeader('vary', 'origin'); }
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    const json = (c, o) => { res.setHeader('content-type', 'application/json'); res.writeHead(c); res.end(JSON.stringify(o)); };
     if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(UI); }
     if (req.url === '/api/status') return json(200, status());
     let body = ''; req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });

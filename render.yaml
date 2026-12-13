@@ -10,3 +10,7 @@ services:
         generateValue: true
       - key: PUBLIC_URL
         sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MAX_INFLIGHT
+        value: "500"

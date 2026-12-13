@@ -2,6 +2,8 @@
 // LocalBridge relay: public server. Guests hit it; it forwards through the host agent's WebSocket.
 const http = require('http');
 const crypto = require('crypto');
+const fs = require('fs');
+const nodePath = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
 
 const PORT = +process.env.PORT || 8080;
@@ -13,8 +15,10 @@ const MAX_SESSIONS = +process.env.MAX_SESSIONS || 200;
 const MAX_INFLIGHT = +process.env.MAX_INFLIGHT || 256;
 const MAX_WS_PER_SESSION = +process.env.MAX_WS_PER_SESSION || 20;
 const SESSION_TTL = (+process.env.SESSION_TTL_HOURS || 12) * 3600e3;      // offline sessions kept this long
-const RATE_PER_MIN = +process.env.RATE_PER_MIN || 1200;                   // per guest IP
+const RATE_PER_MIN = +process.env.RATE_PER_MIN || 3000;                   // per guest IP
 
+let LANDING = null;
+try { LANDING = fs.readFileSync(nodePath.join(__dirname, 'public', 'index.html')); } catch {}
 const sessions = new Map(); // id -> {id, secretHash, agent, pending, guestWs, created, lastSeen}
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(9).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, 'x');
@@ -48,7 +52,8 @@ function resolve(req) {
 // ---- rate limit ----
 const hits = new Map();
 setInterval(() => hits.clear(), 60000).unref();
-const limited = (req) => { const ip = req.socket.remoteAddress; const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > RATE_PER_MIN; };
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';   // set on Render: use the real guest IP from the proxy
+const limited = (req) => { const ip = (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress; const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > RATE_PER_MIN; };
 
 function page(res, code, title, msg) {
   res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
@@ -61,6 +66,7 @@ const server = http.createServer((req, res) => {
   if (limited(req)) return page(res, 429, 'Too many requests', 'Slow down and try again in a minute.');
   const r = resolve(req);
   if (!r) {
+    if ((req.url === '/' || req.url === '/index.html') && LANDING) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' }); return res.end(LANDING); }
     if (req.url === '/' || req.url === '/index.html') return page(res, 200, 'LocalBridge relay', 'This server relays shared local apps. Ask the host for their share link.');
     return page(res, 404, 'Session not found', 'This share link is invalid or has expired.');
   }

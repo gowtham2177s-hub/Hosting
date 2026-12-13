@@ -19,6 +19,7 @@ Another laptop can only open your link if the relay is on the public internet. `
 3. Build command: `npm install`  Start command: `node relay/server.js`
 4. Environment variables (Settings > Environment):
    - `PUBLIC_URL` = `https://YOUR-SERVICE.onrender.com`  (shown after the first deploy; then redeploy)
+   - `TRUST_PROXY` = `1` (so rate limits use each guest's real IP behind Render's proxy)
    - `HOST_TOKEN` = a long random string (only your agents can then create sessions). Generate in PowerShell:
      `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }) -as [byte[]])`
 5. Open `https://YOUR-SERVICE.onrender.com/health`. It should print `{"ok":true,...}`.
@@ -61,7 +62,7 @@ Link: `https://relay/s/SESSION/`. The first visit sets an HttpOnly cookie that b
 | `BASE_DOMAIN` | none | enable subdomain links |
 | `MAX_BODY` | 25 MB | max request and response body |
 | `REQ_TIMEOUT_MS` | 30000 | per request |
-| `MAX_SESSIONS`, `MAX_INFLIGHT`, `MAX_WS_PER_SESSION`, `RATE_PER_MIN`, `SESSION_TTL_HOURS` | 200, 256, 20, 1200, 12 | limits |
+| `MAX_SESSIONS`, `MAX_INFLIGHT`, `MAX_WS_PER_SESSION`, `RATE_PER_MIN`, `SESSION_TTL_HOURS` | 200, 256, 20, 3000, 12 | limits |
 
 ## Security
 

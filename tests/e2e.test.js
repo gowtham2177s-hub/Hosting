@@ -130,3 +130,25 @@ test('stopped session stops serving after stop()', async () => {
   assert.equal((await fetch(u)).status, 200); t.stop(); await new Promise((r) => setTimeout(r, 200));
   assert.equal((await fetch(u)).status, 502);
 });
+test('relay home page serves the product website', async () => {
+  const r = await fetch(`http://127.0.0.1:${relayPort}/`); const b = await r.text();
+  assert.equal(r.status, 200); assert.match(b, /Your localhost, one link away/);
+  assert.equal((await fetch(`http://127.0.0.1:${relayPort}/health`)).status, 200);
+});
+
+test('agent control API: only the relay website origin may call it cross-site', async () => {
+  const { startUi } = require('../agent/agent.js');
+  const relayUrl = `http://127.0.0.1:${relayPort}`;
+  const { srv } = startUi({ relay: relayUrl, port: 0 });
+  await new Promise((r) => srv.once('listening', r));
+  const port = srv.address().port;
+  const call = (origin, method = 'GET') => new Promise((res, rej) => {
+    const q = http.request({ host: '127.0.0.1', port, path: '/api/status', method, headers: origin ? { origin } : {} }, (r) => { r.resume(); res({ s: r.statusCode, h: r.headers }); });
+    q.on('error', rej); q.end();
+  });
+  assert.equal((await call()).s, 200);
+  const ok = await call(relayUrl, 'OPTIONS'); assert.equal(ok.s, 204); assert.equal(ok.h['access-control-allow-origin'], relayUrl); assert.equal(ok.h['access-control-allow-private-network'], 'true');
+  assert.equal((await call('https://evil.example', 'OPTIONS')).s, 403);
+  assert.equal((await call('https://evil.example')).s, 403);
+  srv.close();
+});
